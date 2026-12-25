@@ -1,6 +1,6 @@
 # 系统终端 MCP
 
-`com.xsec.system-terminal` 4.2.0 交付共享 PTY 的文本界面、原生 stdio MCP Server
+`com.xsec.system-terminal` 4.3.0 交付共享 PTY 的文本界面、原生 stdio MCP Server
 和 `system-terminal` Skill。Desktop/Web 用户与 Agent 访问同一 Runtime 会话；Host
 持有 Shell、工作目录、进程组、权限和审计。
 
@@ -10,9 +10,9 @@
 
 ## 包与契约
 
-版本组合为 Terminal Host Service 2.0.0、Plugin API 1.9.0、插件 4.2.0。
-`plugin.json` 声明 `^1.9.0`、一个 MCP Server、一个 Skill、8 个 parent/sub Agent Tool
-绑定，以及安装和升级所需权限。`.codex-plugin/plugin.json` 与 Cargo package 使用相同插件版本。
+版本组合为 Terminal Host Service 2.0.0、Plugin API 2.0.0、插件 4.3.0。
+`plugin.json` 声明 `^2.0.0`、一个 MCP Server、一个 Skill、8 个 parent/sub Agent Tool
+绑定，以及安装和升级所需权限（前端与 Sidecar 统一使用通用 Host SDK v2 的 `host.*` 方法）。`.codex-plugin/plugin.json` 与 `plugin.json` 使用相同插件版本。
 
 工具为 `terminal_profiles`、`terminal_open`、`terminal_list`、`terminal_read`、
 `terminal_write`、`terminal_resize`、`terminal_reveal`、`terminal_close`。
