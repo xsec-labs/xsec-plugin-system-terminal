@@ -132,7 +132,7 @@ async function readOutput(host, state) {
   if (state.stopped || state.reading || !terminalId) return;
   state.reading = true;
   try {
-    const result = await host.request("xsec.terminal.read", {
+    const result = await host.request("host.terminal.read", {
       terminalId,
       cursor: state.cursor,
       maxBytes: MAX_READ_BYTES,
@@ -169,10 +169,10 @@ async function readOutput(host, state) {
 async function bindTerminal(host, state) {
   const existing = host.context?.tool?.entityId;
   const handle = existing
-    ? await host.request("xsec.terminal.attach", { terminalId: existing })
-    : await host.request("xsec.terminal.open", currentSize(state));
+    ? await host.request("host.terminal.attach", { terminalId: existing })
+    : await host.request("host.terminal.open", currentSize(state));
   if (state.stopped) {
-    await host.request("xsec.terminal.detach", { terminalId: handle.terminal_id });
+    await host.request("host.terminal.detach", { terminalId: handle.terminal_id });
     return;
   }
   state.terminalId = handle.terminal_id;
@@ -199,7 +199,7 @@ function resizeTerminal(host, state) {
 async function sendResize(host, state, terminalId, size) {
   if (state.stopped || state.ended) return;
   try {
-    await host.request("xsec.terminal.resize", { terminalId, ...size });
+    await host.request("host.terminal.resize", { terminalId, ...size });
   } catch (reason) {
     // 失败的尺寸没有生效，下一次同样的尺寸仍会重试。
     if (state.lastSize === size) state.lastSize = undefined;
@@ -222,7 +222,7 @@ function sendInput(host, state, data) {
 
 async function writeInput(host, state, terminalId, data) {
   if (state.stopped || state.ended) return;
-  await host.request("xsec.terminal.write", { terminalId, data });
+  await host.request("host.terminal.write", { terminalId, data });
 }
 
 async function closeTerminal(host, state) {
@@ -231,7 +231,7 @@ async function closeTerminal(host, state) {
   state.closing = true;
   renderState(state);
   try {
-    await host.request("xsec.terminal.close", { terminalId });
+    await host.request("host.terminal.close", { terminalId });
     state.ended = true;
     console.info("system-terminal.closed", { terminalId });
     showError(state, "");
@@ -248,7 +248,7 @@ async function showTerminalList(host, state) {
   if (!ui) return;
   ui.list.replaceChildren();
   try {
-    const result = await host.request("xsec.terminal.list", {});
+    const result = await host.request("host.terminal.list", {});
     for (const handle of result.items ?? []) {
       const button = e("button", "", `${handle.title ?? handle.terminal_id} · ${handle.state}`);
       button.onclick = () => void revealTerminal(host, state, handle.terminal_id);
@@ -262,7 +262,7 @@ async function showTerminalList(host, state) {
 
 async function revealTerminal(host, state, terminalId) {
   try {
-    await host.request("xsec.terminal.reveal", { terminalId });
+    await host.request("host.workspace.tool.open", { toolId: "system-terminal", entityId: terminalId });
   } catch (reason) {
     showError(state, reason);
   }
@@ -278,7 +278,7 @@ function reconnectTerminal(host, state) {
 
 async function attachAndRead(host, state, terminalId) {
   try {
-    await host.request("xsec.terminal.attach", { terminalId });
+    await host.request("host.terminal.attach", { terminalId });
     showError(state, "");
     await readOutput(host, state);
   } catch (reason) {
@@ -348,7 +348,7 @@ async function disposeTerminal(host, state) {
   console.debug("system-terminal.dispose", { terminalId });
   if (!terminalId) return;
   try {
-    await host.request("xsec.terminal.detach", { terminalId });
+    await host.request("host.terminal.detach", { terminalId });
   } catch (reason) {
     console.warn("system-terminal.detach.failed", { terminalId, reason: errorText(reason) });
   }
@@ -388,7 +388,8 @@ async function loadSettings(host, state) {
   const controls = state.controls;
   if (!controls) return;
   try {
-    const settings = await host.request("xsec.terminal.settings.get", {});
+    const rawSettings = await host.request("host.config.get", { key: "settings" });
+    const settings = rawSettings?.value && typeof rawSettings.value === "object" ? rawSettings.value : rawSettings;
     controls.profile.replaceChildren(new Option("系统默认", ""));
     for (const profile of settings.profiles ?? []) {
       controls.profile.append(new Option(profile.label ?? profile.id, profile.id));
@@ -416,7 +417,7 @@ async function saveDefaultShell(host, state) {
   // 固定 Shell 的平台上保存按钮保持禁用，入口也不能绕过它。
   if (controls.save.disabled) return;
   try {
-    await host.request("xsec.terminal.settings.set", { profileId: controls.profile.value || null });
+    await host.request("host.config.set", { key: "settings", value: { profileId: controls.profile.value || null } });
     controls.info.textContent = "默认 Shell 已保存，仅影响之后新建的终端。";
   } catch (reason) {
     controls.info.textContent = `保存设置失败：${errorText(reason)}`;
