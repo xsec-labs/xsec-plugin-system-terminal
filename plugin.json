@@ -11,15 +11,18 @@
     "com.xsec.desktop": {
       "schemaVersion": 3,
       "displayName": "系统终端 MCP",
+      "displayNameI18n": {
+        "en": "System Terminal MCP",
+        "zh-CN": "系统终端 MCP"
+      },
       "publisher": "XSEC",
       "icon": "terminal",
       "engines": {
         "xsec": ">=0.1.0",
-        "pluginApi": "^1.9.0"
+        "pluginApi": "^2.0.0"
       },
       "entrypoints": {
-        "frontend": "./com.xsec.desktop/frontend/index.js",
-        "native": "builtin:com.xsec.system-terminal"
+        "frontend": "./com.xsec.desktop/frontend/index.js"
       },
       "activationEvents": [
         "onWorkspaceTool:system-terminal",
@@ -138,6 +141,7 @@
       },
       "permissions": {
         "workspace.session.read": {},
+        "workspace.tool.open": {},
         "terminal.shell:session.cwd": {},
         "terminal.shell:session.agent": {},
         "mcp.servers.register": {},
@@ -149,53 +153,67 @@
         "version": 2,
         "module": "single-esm",
         "methods": {
-          "xsec.terminal.profiles": {
+          "host.terminal.profiles.list": {
             "capability": "terminal.shell",
-            "binding": "session"
+            "binding": "session",
+            "timeoutClass": "short"
           },
-          "xsec.terminal.open": {
+          "host.terminal.open": {
             "capability": "terminal.shell",
-            "binding": "session"
+            "binding": "session",
+            "timeoutClass": "short"
           },
-          "xsec.terminal.list": {
+          "host.terminal.list": {
             "capability": "terminal.shell",
-            "binding": "session"
+            "binding": "session",
+            "timeoutClass": "short"
           },
-          "xsec.terminal.read": {
+          "host.terminal.read": {
             "capability": "terminal.shell",
-            "binding": "session"
+            "binding": "session",
+            "timeoutClass": "longRunning",
+            "rateClass": "highFreq"
           },
-          "xsec.terminal.write": {
+          "host.terminal.write": {
             "capability": "terminal.shell",
-            "binding": "session"
+            "binding": "session",
+            "timeoutClass": "short",
+            "rateClass": "highFreq"
           },
-          "xsec.terminal.resize": {
+          "host.terminal.resize": {
             "capability": "terminal.shell",
-            "binding": "session"
+            "binding": "session",
+            "timeoutClass": "short"
           },
-          "xsec.terminal.attach": {
+          "host.terminal.attach": {
             "capability": "terminal.shell",
-            "binding": "session"
+            "binding": "session",
+            "timeoutClass": "short"
           },
-          "xsec.terminal.detach": {
+          "host.terminal.detach": {
             "capability": "terminal.shell",
-            "binding": "session"
+            "binding": "session",
+            "timeoutClass": "short"
           },
-          "xsec.terminal.reveal": {
+          "host.workspace.tool.open": {
+            "capability": "workspace.tool.open",
+            "binding": "session",
+            "timeoutClass": "short"
+          },
+          "host.terminal.close": {
             "capability": "terminal.shell",
-            "binding": "session"
+            "binding": "session",
+            "timeoutClass": "short"
           },
-          "xsec.terminal.close": {
-            "capability": "terminal.shell",
-            "binding": "session"
-          },
-          "xsec.terminal.settings.get": {
+          "host.config.get": {
             "capability": "pluginData.read",
-            "binding": "plugin"
+            "binding": "plugin",
+            "timeoutClass": "short"
           },
-          "xsec.terminal.settings.set": {
+          "host.config.set": {
             "capability": "pluginData.write",
-            "binding": "plugin"
+            "binding": "plugin",
+            "timeoutClass": "short"
           }
         }
       }
