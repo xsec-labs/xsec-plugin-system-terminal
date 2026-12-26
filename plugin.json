@@ -18,8 +18,8 @@
       "publisher": "XSEC",
       "icon": "terminal",
       "engines": {
-        "xsec": ">=0.4.110",
-        "pluginApi": "^2.0.0"
+        "xsec": ">=0.1.0",
+        "pluginApi": "^2.1.0"
       },
       "entrypoints": {
         "frontend": "./com.xsec.desktop/frontend/index.js"
