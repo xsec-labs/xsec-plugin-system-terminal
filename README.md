@@ -1,6 +1,6 @@
 # 系统终端 MCP
 
-`com.xsec.system-terminal` 4.3.0 交付共享 PTY 的文本界面、原生 stdio MCP Server
+`com.xsec.system-terminal` 4.4.0 交付共享 PTY 的文本界面、原生 stdio MCP Server
 和 `system-terminal` Skill。Desktop/Web 用户与 Agent 访问同一 Runtime 会话；Host
 持有 Shell、工作目录、进程组、权限和审计。
 
@@ -10,7 +10,7 @@
 
 ## 包与契约
 
-版本组合为 Terminal Host Service 2.0.0、Plugin API 2.0.0、插件 4.3.0。
+版本组合为 Terminal Host Service 2.0.0、Plugin API 2.0.0、插件 4.4.0（需要 Desktop 0.4.110 或更高版本）。
 `plugin.json` 声明 `^2.0.0`、一个 MCP Server、一个 Skill、8 个 parent/sub Agent Tool
 绑定，以及安装和升级所需权限（前端与 Sidecar 统一使用通用 Host SDK v2 的 `host.*` 方法）。`.codex-plugin/plugin.json` 与 `plugin.json` 使用相同插件版本。
 
@@ -23,6 +23,8 @@
 `terminal_control_release` 三个工具和 `xsec.terminal.control.*` 三个前端方法已经删除，需要 Desktop 的对应版本
 （主机不再提供这些方法）。
 observer 通过 attach 与独立 cursor read 读取；界面卸载 detach，PTY 继续运行。
+界面右上角的「关闭」在终端仍运行时先确认，终止 PTY 后通过 `host.workspace.tool.close` 关掉页签；
+已退出的终端直接关页签。页签自带的关闭只 detach，PTY 继续运行，可从「终端列表」重新打开。
 close 终止 PTY；会话结束、插件撤销或 Runtime 退出按 Host 生命周期回收资源。
 结束的终端从面板列表消失，但仍可由 `terminal_list` 列出、由 `terminal_read` 读到输出，直到 `terminal_open` 在每会话 8 条已满时把它淘汰（先淘汰最早打开的已结束条目）。
 

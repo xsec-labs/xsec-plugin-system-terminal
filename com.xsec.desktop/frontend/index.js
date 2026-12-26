@@ -39,6 +39,14 @@ button,select{font:inherit;color:inherit;background:var(--surface);border:1px so
 button:hover{background:var(--hover)}
 button:disabled,select:disabled{cursor:default;opacity:.55}
 button:focus-visible,select:focus-visible,.screen:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.close{display:inline-grid;place-items:center;width:28px;padding:4px 0;align-self:stretch}
+.close svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.confirm{width:min(360px,calc(100% - 32px));padding:16px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:10px}
+.confirm::backdrop{background:rgb(0 0 0/.5)}
+.confirm h2{margin:0 0 8px;font-size:14px}
+.confirm p{margin:0 0 16px;color:var(--muted);overflow-wrap:anywhere}
+.actions{display:flex;justify-content:flex-end;gap:8px}
+.actions .danger{color:var(--danger);border-color:var(--danger)}
 .app{display:flex;flex-direction:column;height:100%}
 .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--border)}
 .state{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
@@ -89,7 +97,8 @@ function setState(state, value) {
 }
 
 function renderState(state) {
-  if (state.ui) state.ui.close.disabled = !state.terminalId || state.closing || state.ended;
+  // 打开还没有结果时不能关：这时没有可终止的终端 ID，关掉页签会留下一个看不见的进程。
+  if (state.ui) state.ui.close.disabled = state.closing || !(state.terminalId || state.failed);
 }
 
 function appendOutput(state, value) {
@@ -225,18 +234,34 @@ async function writeInput(host, state, terminalId, data) {
   await host.request("host.terminal.write", { terminalId, data });
 }
 
+// 「关闭」结束当前终端并关掉它的页签。进程还在运行（包括输出流中断、进程可能还活着）时先确认；
+// 已经退出或根本没打开时直接关页签。
+function requestClose(host, state) {
+  if (!state.ui || state.closing || state.stopped) return;
+  if (state.ended || !state.terminalId) {
+    void closeTerminal(host, state);
+    return;
+  }
+  state.ui.confirmText.textContent = `“${state.title}”仍在运行，关闭会终止这个终端和其中的进程。`;
+  state.ui.confirm.showModal();
+  state.ui.cancel.focus();
+}
+
 async function closeTerminal(host, state) {
   const terminalId = state.terminalId;
-  if (!terminalId || state.closing || state.ended || state.stopped) return;
+  if (state.closing || state.stopped) return;
   state.closing = true;
   renderState(state);
   try {
-    await host.request("host.terminal.close", { terminalId });
-    state.ended = true;
-    console.info("system-terminal.closed", { terminalId });
-    showError(state, "");
+    // 确认框打开期间进程可能已经退出，那就只需要关页签。
+    if (terminalId && !state.ended) {
+      await host.request("host.terminal.close", { terminalId });
+      state.ended = true;
+      console.info("system-terminal.closed", { terminalId });
+    }
+    await host.request("host.workspace.tool.close", {});
   } catch (reason) {
-    showError(state, reason);
+    showError(state, `关闭终端失败：${errorText(reason)}`);
   } finally {
     state.closing = false;
     renderState(state);
@@ -297,9 +322,24 @@ function mountTerminal(host, state, root) {
   const listButton = e("button", "", "终端列表");
   const revealButton = e("button", "", "显示");
   const reconnectButton = e("button", "", "重新连接");
-  const closeButton = e("button", "", "终止终端");
+  const closeButton = e("button", "close");
+  closeButton.innerHTML = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg>';
+  closeButton.title = "关闭终端";
+  closeButton.setAttribute("aria-label", "关闭终端");
   reconnectButton.disabled = true;
   closeButton.disabled = true;
+  const confirm = e("dialog", "confirm");
+  const confirmTitle = e("h2", "", "关闭终端？");
+  confirmTitle.id = "confirm-title";
+  const confirmText = e("p");
+  confirmText.id = "confirm-text";
+  confirm.setAttribute("aria-labelledby", confirmTitle.id);
+  confirm.setAttribute("aria-describedby", confirmText.id);
+  const actions = e("div", "actions");
+  const cancelButton = e("button", "", "取消");
+  const terminateButton = e("button", "danger", "终止并关闭");
+  actions.append(cancelButton, terminateButton);
+  confirm.append(confirmTitle, confirmText, actions);
   const screen = e("pre", "screen");
   screen.tabIndex = 0;
   screen.setAttribute("role", "application");
@@ -307,14 +347,22 @@ function mountTerminal(host, state, root) {
   const output = document.createTextNode("");
   screen.append(output);
   const notice = e("div", "notice");
-  state.ui = { state: stateText, notice, list, screen, output, reconnect: reconnectButton, close: closeButton };
+  state.ui = {
+    state: stateText, notice, list, screen, output,
+    reconnect: reconnectButton, close: closeButton, confirm, confirmText, cancel: cancelButton,
+  };
   listButton.onclick = () => void showTerminalList(host, state);
   revealButton.onclick = () => {
     console.info("system-terminal.reveal", { terminalId: state.terminalId });
     if (state.terminalId) void revealTerminal(host, state, state.terminalId);
   };
   reconnectButton.onclick = () => reconnectTerminal(host, state);
-  closeButton.onclick = () => void closeTerminal(host, state);
+  closeButton.onclick = () => requestClose(host, state);
+  cancelButton.onclick = () => confirm.close();
+  terminateButton.onclick = () => {
+    confirm.close();
+    void closeTerminal(host, state);
+  };
   screen.onkeydown = (event) => {
     const data = keyData(event);
     if (!data) return;
@@ -328,13 +376,17 @@ function mountTerminal(host, state, root) {
     sendInput(host, state, pasted);
   };
   bar.append(stateText, listButton, revealButton, reconnectButton, closeButton);
-  app.append(bar, list, screen, notice);
+  app.append(bar, list, screen, notice, confirm);
   root.append(app);
   state.observer = new ResizeObserver(() => scheduleResize(host, state));
   state.observer.observe(screen);
   state.theme = followHostTheme(host);
   console.info("system-terminal.mount", { existing: Boolean(host.context?.tool?.entityId) });
-  return bindTerminal(host, state).catch((reason) => showError(state, `打开终端失败：${errorText(reason)}`));
+  return bindTerminal(host, state).catch((reason) => {
+    state.failed = true;
+    showError(state, `打开终端失败：${errorText(reason)}`);
+    renderState(state);
+  });
 }
 
 async function disposeTerminal(host, state) {
@@ -366,6 +418,7 @@ function terminalView(host) {
     lastSize: undefined,
     ended: false,
     closing: false,
+    failed: false,
     stopped: false,
     reading: false,
     inputQueue: Promise.resolve(),
