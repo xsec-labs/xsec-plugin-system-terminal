@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "com.xsec.system-terminal",
-  "version": "4.3.1",
-  "description": "XSEC session-scoped system terminal MCP",
+  "version": "4.4.0",
+  "description": "XSEC session-scoped system terminal",
   "author": {
     "name": "XSEC"
   },
@@ -10,10 +10,10 @@
   "extensions": {
     "com.xsec.desktop": {
       "schemaVersion": 3,
-      "displayName": "系统终端 MCP",
+      "displayName": "系统终端",
       "displayNameI18n": {
-        "en": "System Terminal MCP",
-        "zh-CN": "系统终端 MCP"
+        "en": "System Terminal",
+        "zh-CN": "系统终端"
       },
       "publisher": "XSEC",
       "icon": "terminal",
@@ -32,11 +32,11 @@
       "contributes": {
         "workspaceTools": {
           "system-terminal": {
-            "title": "系统终端 MCP",
+            "title": "系统终端",
             "icon": "terminal",
             "scope": "session",
             "launchable": true,
-            "policy": "multi",
+            "policy": "singleton",
             "surface": "terminal",
             "retain": "while-visible",
             "preferredSideWidth": 520,
