@@ -1,15 +1,21 @@
 package terminal
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // stripANSI removes terminal control sequences (CSI, OSC, DCS/APC/PM/SOS,
 // charset designations, and 2-byte ESC codes), normalizes CRLF to LF, and
-// resolves simple backspace overwrites so LLM context stays clean.
+// applies lone carriage-return (\r) and backspace (\b) line-redraw semantics
+// so progress updates overwrite the current line instead of duplicating lines.
 func stripANSI(input string) string {
 	if !strings.ContainsAny(input, "\x1b\r\b") {
 		return input
 	}
 	var out []rune
+	lineStart := 0
+	cursor := 0
 	for i := 0; i < len(input); {
 		switch input[i] {
 		case '\x1b':
@@ -19,27 +25,30 @@ func stripANSI(input string) string {
 				i++
 				continue
 			}
+			cursor = lineStart
+			i++
+		case '\n':
 			out = append(out, '\n')
+			lineStart = len(out)
+			cursor = lineStart
 			i++
 		case '\b':
-			if len(out) > 0 && out[len(out)-1] != '\n' {
-				out = out[:len(out)-1]
+			if cursor > lineStart {
+				cursor--
 			}
 			i++
 		default:
-			r, size := decodeRuneAt(input, i)
-			out = append(out, r)
+			r, size := utf8.DecodeRuneInString(input[i:])
+			if cursor < len(out) {
+				out[cursor] = r
+			} else {
+				out = append(out, r)
+			}
+			cursor++
 			i += size
 		}
 	}
 	return string(out)
-}
-
-func decodeRuneAt(s string, i int) (rune, int) {
-	for _, r := range s[i:] {
-		return r, len(string(r))
-	}
-	return 0, 1
 }
 
 func skipEscape(s string, start int) int {

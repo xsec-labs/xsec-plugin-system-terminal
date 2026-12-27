@@ -171,9 +171,9 @@ func TestNormalizeTerminalParams(t *testing.T) {
 }
 
 func TestStripANSIAndFormatReadResponse(t *testing.T) {
-	raw := "\x1b]0;zsh\x07\x1b[?2004h\x1b[32mhello\x1b[0m\r\nabc\bd"
-	if got := stripANSI(raw); got != "hello\nabd" {
-		t.Fatalf("stripANSI = %q, want %q", got, "hello\nabd")
+	raw := "\x1b]0;zsh\x07\x1b[?2004h\x1b[32mhello\x1b[0m\r\nabc\bd\r\n10%\r50%\r100%"
+	if got := stripANSI(raw); got != "hello\nabd\n100%" {
+		t.Fatalf("stripANSI = %q, want %q", got, "hello\nabd\n100%")
 	}
 
 	hostPayload := json.RawMessage(`{"data":"\u001b[32mOK\u001b[0m\r\n","next_cursor":12,"state":"running","matched":true}`)
