@@ -52,13 +52,13 @@ class SystemTerminalMcpContractTests(unittest.TestCase):
         extension = self.manifest["extensions"]["com.xsec.desktop"]
         metadata = json.loads((ROOT / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))
         self.assertEqual(self.manifest["name"], "com.xsec.system-terminal")
-        self.assertEqual(self.manifest["version"], "4.4.1")
+        self.assertEqual(self.manifest["version"], "4.5.0")
         self.assertEqual(metadata["name"], self.manifest["name"])
         self.assertEqual(metadata["version"], self.manifest["version"])
         self.assertEqual(extension["displayName"], "系统终端")
         self.assertEqual(extension["contributes"]["workspaceTools"]["system-terminal"]["title"], "系统终端")
         self.assertEqual(extension["contributes"]["workspaceTools"]["system-terminal"]["policy"], "singleton")
-        self.assertEqual(extension["engines"]["pluginApi"], "^2.0.0")
+        self.assertEqual(extension["engines"]["pluginApi"], "^2.1.0")
         self.assertTrue((ROOT / "skills/system-terminal/SKILL.md").is_file())
         bindings = extension["contributes"]["agentTools"]
         self.assertEqual(

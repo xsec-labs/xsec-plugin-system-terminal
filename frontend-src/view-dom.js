@@ -6,6 +6,7 @@ import {
   createEl,
   createIcon,
 } from "./constants.js";
+import { createCloseConfirm } from "./close-confirm.js";
 import { createSidebar } from "./sidebar.js";
 import { FULL_STYLES } from "./styles.js";
 
@@ -81,7 +82,8 @@ export function buildShellDOM(root, options) {
     onSplitExisting: options.onSplitExisting,
     onClose: options.onClose,
   });
-  main.append(panesHost, emptyState.el, errorBar, corner);
+  const confirmClose = createCloseConfirm();
+  main.append(panesHost, emptyState.el, errorBar, corner, confirmClose.el);
   shell.append(main);
   if (!options.observe) shell.append(sidebar.el);
   root.append(shell);
@@ -95,5 +97,6 @@ export function buildShellDOM(root, options) {
     errorText,
     corner,
     sidebar,
+    confirmClose,
   };
 }

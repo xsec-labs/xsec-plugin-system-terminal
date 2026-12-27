@@ -8,6 +8,7 @@ import {
   syncTerminalList,
   visiblePanes,
 } from "./pane-set.js";
+import { shortShellName } from "./sidebar.js";
 import { createTerminalPane } from "./terminal-pane.js";
 import { followHostTheme, resolveColorMode } from "./theme.js";
 import { buildShellDOM, measureInitialGrid } from "./view-dom.js";
@@ -133,6 +134,8 @@ async function openNewTerminal(v, splitWithActive = false) {
 
 async function closeTerminalById(v, terminalId) {
   if (v.observe || v.stopped || !terminalId) return;
+  const confirmed = await v.ui.confirmClose.ask(shortShellName(v.set.items.get(terminalId)));
+  if (!confirmed || v.stopped) return;
   v.rev += 1;
   removeTerminal(v.set, terminalId, true);
   const pane = v.panes.get(terminalId);
@@ -147,7 +150,16 @@ async function closeTerminalById(v, terminalId) {
     console.info("system-terminal.closed", { terminalId });
     setError(v, "");
   } catch (err) {
+    v.set.gone.delete(terminalId); // 还在运行，下一次列表同步放回来
     setError(v, `终止终端失败：${errorText(err)}`);
+    return;
+  }
+  // 终止掉最后一个终端后收起这个页签；期间用户又新建了终端就保留。
+  if (v.set.ids.length > 0 || v.opening || v.stopped) return;
+  try {
+    await v.host.request("host.workspace.tool.close", {});
+  } catch (err) {
+    setError(v, `关闭页签失败：${errorText(err)}`);
   }
 }
 
