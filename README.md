@@ -1,6 +1,6 @@
 # 系统终端 MCP
 
-`com.xsec.system-terminal` 4.4.0 交付共享 PTY 的文本界面、原生 stdio MCP Server
+`com.xsec.system-terminal` 4.3.1 交付共享 PTY 的 VS Code 风格终端界面（基于 `@xterm/xterm`）、原生 stdio MCP Server
 和 `system-terminal` Skill。Desktop/Web 用户与 Agent 访问同一 Runtime 会话；Host
 持有 Shell、工作目录、进程组、权限和审计。
 
@@ -23,15 +23,15 @@
 `terminal_control_release` 三个工具和 `xsec.terminal.control.*` 三个前端方法已经删除，需要 Desktop 的对应版本
 （主机不再提供这些方法）。
 observer 通过 attach 与独立 cursor read 读取；界面卸载 detach，PTY 继续运行。
-界面右上角的「关闭」在终端仍运行时先确认，终止 PTY 后通过 `host.workspace.tool.close` 关掉页签；
-已退出的终端直接关页签。页签自带的关闭只 detach，PTY 继续运行，可从「终端列表」重新打开。
+终端列表里的「终止终端」先确认再终止 PTY；终止掉最后一个终端后通过 `host.workspace.tool.close` 关掉页签。页签自带的关闭只 detach，PTY 继续运行。
 close 终止 PTY；会话结束、插件撤销或 Runtime 退出按 Host 生命周期回收资源。
 结束的终端从面板列表消失，但仍可由 `terminal_list` 列出、由 `terminal_read` 读到输出，直到 `terminal_open` 在每会话 8 条已满时把它淘汰（先淘汰最早打开的已结束条目）。
 
 ## 构建与验证
 
-前端位于 `com.xsec.desktop/frontend/index.js`。它就是可读的 ESM 源码，没有打包、压缩或转译步骤，
-评审与 Marketplace 校验读到的正是运行时执行的代码。`mcp.json` 引用平台匹配的
+前端源码位于 `frontend-src/`，通过 `pnpm run build:frontend` 打包为单文件 ESM 入口
+`com.xsec.desktop/frontend/index.js`（内联 `@xterm/xterm` 与 `@xterm/addon-fit`，零外网依赖，
+满足 Desktop WebView CSP）。`pnpm run check:frontend` 校验构建产物与源码一致。`mcp.json` 引用平台匹配的
 `bin/system-terminal-mcp`（Windows 为 `.exe`），执行上下文由 Host 提供。
 
 在工作区先运行资源控制器的 status 与 changed plan，再通过统一构建槽执行所选命令。

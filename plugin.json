@@ -200,13 +200,13 @@
             "binding": "session",
             "timeoutClass": "short"
           },
-          "host.terminal.close": {
-            "capability": "terminal.shell",
+          "host.workspace.tool.close": {
+            "capability": "workspace.tool.open",
             "binding": "session",
             "timeoutClass": "short"
           },
-          "host.workspace.tool.close": {
-            "capability": "workspace.tool.open",
+          "host.terminal.close": {
+            "capability": "terminal.shell",
             "binding": "session",
             "timeoutClass": "short"
           },

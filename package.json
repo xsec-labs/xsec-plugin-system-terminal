@@ -3,6 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:frontend": "node scripts/build-frontend.mjs",
+    "check:frontend": "node scripts/build-frontend.mjs --check",
     "build:mcp": "node scripts/build-mcp.mjs"
+  },
+  "devDependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "esbuild": "^0.28.2"
   }
 }

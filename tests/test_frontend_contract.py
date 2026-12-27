@@ -7,8 +7,9 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# The frontend is the readable ESM file the plugin runs. No build step sits between review and runtime.
 FRONTEND = ROOT / "com.xsec.desktop" / "frontend" / "index.js"
+FRONTEND_SRC = ROOT / "frontend-src"
+MAX_FRONTEND_BYTES = 4 * 1024 * 1024
 EXPECTED_TOOLS = {
     "terminal-profiles": "terminal_profiles",
     "terminal-open": "terminal_open",
@@ -19,7 +20,6 @@ EXPECTED_TOOLS = {
     "terminal-reveal": "terminal_reveal",
     "terminal-close": "terminal_close",
 }
-# Terminals have no control lease: these mutations carry the terminal id (and data or size), never a control.
 MUTATIONS = {
     "host.terminal.write",
     "host.terminal.resize",
@@ -30,15 +30,23 @@ REMOVED_CONTROL_METHODS = {
     "host.terminal.control.acquire",
     "host.terminal.control.release",
 }
-# A control lease is any spelling of "control" except the UI object `controls` (state.controls in the settings view).
 CONTROL_LEASE = r"(?i)control(?!s\b)"
+
+
+def read_frontend_sources() -> dict[str, str]:
+    return {
+        path.name: path.read_text(encoding="utf-8")
+        for path in sorted(FRONTEND_SRC.glob("*.js"))
+    }
 
 
 class SystemTerminalMcpContractTests(unittest.TestCase):
     def setUp(self) -> None:
         self.manifest = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
         self.mcp = json.loads((ROOT / "mcp.json").read_text(encoding="utf-8"))
-        self.source = FRONTEND.read_text(encoding="utf-8")
+        self.bundle = FRONTEND.read_text(encoding="utf-8")
+        self.sources = read_frontend_sources()
+        self.combined_source = "\n".join(self.sources.values())
 
     def test_plugin_declares_one_mcp_one_skill_and_eight_parent_sub_tools(self) -> None:
         extension = self.manifest["extensions"]["com.xsec.desktop"]
@@ -69,33 +77,39 @@ class SystemTerminalMcpContractTests(unittest.TestCase):
         self.assertEqual(server["cwd"], "${PLUGIN_DATA}")
 
     def test_frontend_exports_the_activator_inline(self) -> None:
-        # The Marketplace validator matches the literal export. A bundler's trailing export list fails it.
-        self.assertRegex(self.source, r"(?m)^export function activate\(host\) \{")
-        self.assertEqual(len(re.findall(r"^export\b", self.source, re.MULTILINE)), 1)
+        self.assertRegex(self.bundle, r"(?m)^export function activate\(host\) \{")
+        self.assertEqual(len(re.findall(r"^export\b", self.bundle, re.MULTILINE)), 1)
+        self.assertLess(FRONTEND.stat().st_size, MAX_FRONTEND_BYTES)
 
     def test_both_views_return_the_full_lifecycle(self) -> None:
-        terminal = self.source.split("function terminalView(", 1)[1].split("\nasync function loadSettings(", 1)[0]
-        settings = self.source.split("function terminalSettings(", 1)[1].split("\nexport function activate(", 1)[0]
+        terminal = self.sources["terminal-view.js"].split("export function terminalView(", 1)[1]
+        settings = self.sources["settings-view.js"].split("export function terminalSettings(", 1)[1]
         for body in (terminal, settings):
             for method in ("mount", "update", "dispose"):
                 self.assertRegex(body, rf"(?m)^    {method}\(")
 
     def test_frontend_uses_cursor_reads_and_detaches_without_terminating(self) -> None:
-        self.assertIn('host.request("host.terminal.attach", { terminalId: existing })', self.source)
-        self.assertIn('host.request("host.terminal.read", {', self.source)
-        self.assertIn("state.cursor = result.next_cursor", self.source)
-        self.assertIn("result.truncated", self.source)
-        dispose = self.source.split("async function disposeTerminal(", 1)[1].split("\n}\n", 1)[0]
-        self.assertIn('host.request("host.terminal.detach", { terminalId })', dispose)
+        pane = self.sources["terminal-pane.js"]
+        self.assertIn('host.request("host.terminal.attach", {', pane)
+        self.assertIn('host.request("host.terminal.read", {', pane)
+        self.assertIn("p.cursor = result.next_cursor", pane)
+        self.assertIn("result.truncated", pane)
+        dispose = pane.split("async function disposePane(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn('host.request("host.terminal.detach", { terminalId: p.terminalId })', dispose)
         self.assertNotIn('host.request("host.terminal.close"', dispose)
 
     def test_frontend_uses_host_validated_terminal_operations(self) -> None:
-        methods = set(re.findall(r'host\.request\("(host\.[^"]+)"', self.source))
+        methods = set(re.findall(r'host\.request\("(host\.[^"]+)"', self.combined_source))
+        bundle_methods = set(re.findall(r'request\("(host\.[^"]+)"', self.bundle))
         declared = self.manifest["extensions"]["com.xsec.desktop"]["frontendApi"]["methods"]
         self.assertTrue(methods <= set(declared))
+        self.assertTrue(bundle_methods <= set(declared))
         checked = set()
-        # This is a source contract gate; Host/PTY/browser tests prove execution.
-        for method_expression, payload in re.findall(r'host\.request\(([^,\n]+),\s*\{([^{}]*)\}\)', self.source):
+        for method_expression, payload in re.findall(
+            r'host\.request\(([^,\n]+),\s*\{([^{}]*)\}\)',
+            self.combined_source,
+            re.DOTALL,
+        ):
             targets = set(re.findall(r'"(host\.terminal\.[^"]+)"', method_expression))
             mutations = targets & MUTATIONS
             if mutations:
@@ -107,18 +121,18 @@ class SystemTerminalMcpContractTests(unittest.TestCase):
             self.assertEqual(declared[method]["capability"], "terminal.shell")
             self.assertEqual(declared[method]["binding"], "session")
         self.assertFalse(REMOVED_CONTROL_METHODS & set(declared))
-        self.assertNotRegex(self.source, CONTROL_LEASE)
-        self.assertIn('host.request("host.workspace.tool.open", { toolId: "system-terminal", entityId: terminalId })', self.source)
+        self.assertNotRegex(self.combined_source, CONTROL_LEASE)
+        for removed in REMOVED_CONTROL_METHODS:
+            self.assertNotIn(removed, self.bundle)
 
     def test_settings_save_waits_for_a_successful_read(self) -> None:
-        # Saving before the settings are read would write the system default over the configured shell.
-        save = self.source.split("async function saveDefaultShell(", 1)[1].split("\n}\n", 1)[0]
+        settings = self.sources["settings-view.js"]
+        save = settings.split("async function saveDefaultShell(", 1)[1].split("\n}\n", 1)[0]
         self.assertIn("if (!state.ready) return;", save)
-        self.assertIn("state.controls.save.disabled = true;", self.source)
-        load = self.source.split("async function loadSettings(", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("state.controls.save.disabled = true;", settings)
+        load = settings.split("async function loadSettings(", 1)[1].split("\n}\n", 1)[0]
         before_read, found, after_read = load.partition('host.request("host.config.get"')
         self.assertTrue(found)
-        # ready becomes true only after the read succeeds, never before the request is sent.
         self.assertNotIn("state.ready = true;", before_read)
         self.assertIn("state.ready = true;", after_read)
         self.assertIn("state.ready = false;", load.split("catch", 1)[1])
