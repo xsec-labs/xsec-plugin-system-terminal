@@ -14,7 +14,7 @@ import (
 const (
 	serverName = "system-terminal-mcp"
 	// Version is the sidecar version reported in the MCP initialize result.
-	Version = "2.1.0"
+	Version = "4.4.1"
 )
 
 // Server is the system-terminal MCP server forwarding each tool call through the Desktop Host.
@@ -50,15 +50,49 @@ func (s *Server) handleCall(ctx context.Context, request *mcpsdk.CallToolRequest
 
 func (s *Server) execute(ctx context.Context, request *mcpsdk.CallToolRequest) (json.RawMessage, error) {
 	tool := request.Params.Name
-	handle := contextHandleFrom(request.Params.Meta)
-	if _, err := s.host.Context(ctx, handle, tool); err != nil {
-		return nil, err
-	}
 	method, err := hostMethod(tool)
 	if err != nil {
 		return nil, err
 	}
-	return s.host.Call(ctx, handle, method, argumentsObject(request.Params.Arguments))
+	args := argumentsObject(request.Params.Arguments)
+	validated, err := validateToolArgs(tool, args)
+	if err != nil {
+		return nil, err
+	}
+	handle := contextHandleFrom(request.Params.Meta)
+	if _, err := s.host.Context(ctx, handle, tool); err != nil {
+		return nil, err
+	}
+	payload, err := s.host.Call(ctx, handle, method, args)
+	if err != nil {
+		return nil, err
+	}
+	if tool == "terminal_read" {
+		includeRaw, _ := validated["include_raw"].(bool)
+		return formatReadResponse(payload, includeRaw)
+	}
+	return payload, nil
+}
+
+func formatReadResponse(payload json.RawMessage, includeRaw bool) (json.RawMessage, error) {
+	var obj map[string]any
+	if err := json.Unmarshal(payload, &obj); err != nil || obj == nil {
+		return payload, nil
+	}
+	raw, ok := obj["data"].(string)
+	if !ok {
+		return payload, nil
+	}
+	delete(obj, "data")
+	obj["text"] = stripANSI(raw)
+	if includeRaw {
+		obj["raw"] = raw
+	}
+	encoded, err := json.Marshal(obj)
+	if err != nil {
+		return nil, err
+	}
+	return encoded, nil
 }
 
 func argumentsObject(arguments json.RawMessage) json.RawMessage {

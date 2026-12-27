@@ -49,10 +49,18 @@ function createEmptyState(onNew) {
   const text = createEl("div", "", "当前没有运行中的终端");
   const btn = createEl("button", "term-empty-btn");
   btn.type = "button";
-  btn.append(createIcon("plus"), document.createTextNode("新建终端"));
+  const label = document.createTextNode("新建终端");
+  btn.append(createIcon("plus"), label);
   btn.onclick = onNew;
   wrap.append(text, btn);
-  return wrap;
+  return {
+    el: wrap,
+    setOpening(opening) {
+      btn.disabled = Boolean(opening);
+      text.textContent = opening ? "正在创建终端…" : "当前没有运行中的终端";
+      label.textContent = opening ? "正在创建…" : "新建终端";
+    },
+  };
 }
 
 export function buildShellDOM(root, options) {
@@ -60,7 +68,7 @@ export function buildShellDOM(root, options) {
   const shell = createEl("main", "term-shell");
   const main = createEl("div", "term-main");
   const panesHost = createEl("div", "term-panes");
-  const empty = createEmptyState(options.onNew);
+  const emptyState = createEmptyState(options.onNew);
   const errorBar = createEl("div", "term-banner");
   errorBar.hidden = true;
   const errorText = createEl("span", "term-banner-text");
@@ -75,9 +83,20 @@ export function buildShellDOM(root, options) {
     onClose: options.onClose,
   });
   const confirmClose = createCloseConfirm();
-  main.append(panesHost, empty, errorBar, corner, confirmClose.el);
+  main.append(panesHost, emptyState.el, errorBar, corner, confirmClose.el);
   shell.append(main);
   if (!options.observe) shell.append(sidebar.el);
   root.append(shell);
-  return { shell, main, panesHost, empty, errorBar, errorText, corner, sidebar, confirmClose };
+  return {
+    shell,
+    main,
+    panesHost,
+    empty: emptyState.el,
+    setEmptyOpening: emptyState.setOpening,
+    errorBar,
+    errorText,
+    corner,
+    sidebar,
+    confirmClose,
+  };
 }

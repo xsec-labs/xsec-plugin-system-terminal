@@ -83,7 +83,8 @@ function renderUI(v) {
     }
     pane.setDimmed(splitView && id !== v.set.selected);
   }
-  v.ui.empty.hidden = activeIds.length > 0 || v.opening;
+  v.ui.empty.hidden = activeIds.length > 0;
+  v.ui.setEmptyOpening(v.opening);
   if (!v.observe) v.ui.sidebar.render(v.set, v.profiles, v.opening);
   requestAnimationFrame(() => {
     for (const pane of v.panes.values()) pane.fit(false);
@@ -92,9 +93,12 @@ function renderUI(v) {
 
 async function openNewTerminal(v, splitWithActive = false) {
   if (v.observe || v.stopped || v.opening || !v.ui) return;
+  const startedAt = Date.now();
   v.opening = true;
   setError(v, "");
+  v.ui.setEmptyOpening(true);
   v.ui.sidebar.render(v.set, v.profiles, true);
+  console.info("system-terminal.open.started", { split: Boolean(splitWithActive) });
   try {
     const grid = measureInitialGrid(v.ui.panesHost);
     const handle = await v.host.request("host.terminal.open", grid);
@@ -102,6 +106,10 @@ async function openNewTerminal(v, splitWithActive = false) {
       await v.host.request("host.terminal.detach", { terminalId: handle.terminal_id });
       return;
     }
+    console.info("system-terminal.open.completed", {
+      terminalId: handle.terminal_id,
+      elapsedMs: Date.now() - startedAt,
+    });
     v.rev += 1;
     const splitWith = splitWithActive ? v.set.selected : "";
     addTerminal(v.set, handle, { select: true, splitWith });
@@ -112,9 +120,14 @@ async function openNewTerminal(v, splitWithActive = false) {
     await pane.start({ skipAttach: true });
     focusSelected(v);
   } catch (err) {
+    console.error("system-terminal.open.failed", {
+      elapsedMs: Date.now() - startedAt,
+      reason: errorText(err),
+    });
     setError(v, `打开终端失败：${errorText(err)}`);
   } finally {
     v.opening = false;
+    v.ui?.setEmptyOpening(false);
     renderUI(v);
   }
 }

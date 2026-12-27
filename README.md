@@ -10,7 +10,7 @@
 
 ## 包与契约
 
-版本组合为 Terminal Host Service 2.0.0、Plugin API 2.1.0、插件 4.4.0（需要支持 Plugin API 2.1.0 的 Desktop，更早的版本继续使用 4.3.x）。
+版本组合为 Terminal Host Service 2.0.0、Plugin API 2.1.0、插件 4.5.0（需要支持 Plugin API 2.1.0 的 Desktop，更早的版本继续使用 4.4.x）。
 `plugin.json` 声明 `^2.1.0`、一个 MCP Server、一个 Skill、8 个 parent/sub Agent Tool
 绑定，以及安装和升级所需权限（前端与 Sidecar 统一使用通用 Host SDK v2 的 `host.*` 方法）。`.codex-plugin/plugin.json` 与 `plugin.json` 使用相同插件版本。
 

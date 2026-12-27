@@ -20,10 +20,12 @@ const (
 )
 
 var terminalAgentKeys = map[string]string{
-	"terminal_id": "terminalId",
-	"profile_id":  "profileId",
-	"max_bytes":   "maxBytes",
-	"wait_ms":     "waitMs",
+	"terminal_id":   "terminalId",
+	"profile_id":    "profileId",
+	"max_bytes":     "maxBytes",
+	"wait_ms":       "waitMs",
+	"until_regex":   "untilRegex",
+	"until_idle_ms": "untilIdleMs",
 }
 
 // HostClient calls the Desktop Host through its loopback /plugin-host-rpc route via Host SDK v2.
@@ -98,6 +100,9 @@ func normalizeTerminalParams(raw json.RawMessage) (any, error) {
 	}
 	out := make(map[string]any, len(obj))
 	for key, val := range obj {
+		if key == "include_raw" {
+			continue
+		}
 		mapped, err := mapTerminalKey(key, obj)
 		if err != nil {
 			return nil, err
