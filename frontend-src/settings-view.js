@@ -52,7 +52,7 @@ export function terminalSettings(host) {
     mount(root) {
       root.replaceChildren(createEl("style", "", FULL_STYLES));
       const page = createEl("main", "settings-page");
-      const head = createEl("div", "settings-head", "系统终端 MCP 设置");
+      const head = createEl("div", "settings-head", "系统终端设置");
       const body = createEl("div", "settings-body");
       const label = createEl("label", "", "默认 Shell");
       const profile = createEl("select");

@@ -157,6 +157,100 @@ func TestNormalizeTerminalParams(t *testing.T) {
 	if _, err := normalizeTerminalParams(json.RawMessage(`{"terminal_id":"t1","terminalId":"t2"}`)); err == nil {
 		t.Fatal("conflicting snake_case and camelCase keys must fail")
 	}
+	got2, err := normalizeTerminalParams(json.RawMessage(`{"terminal_id":"t1","until_regex":"OK","until_idle_ms":250,"include_raw":true}`))
+	if err != nil {
+		t.Fatalf("normalizeTerminalParams new keys: %v", err)
+	}
+	obj2 := got2.(map[string]any)
+	if obj2["untilRegex"] != "OK" || obj2["untilIdleMs"] != float64(250) {
+		t.Fatalf("normalized new keys = %#v", obj2)
+	}
+	if _, exists := obj2["include_raw"]; exists {
+		t.Fatalf("include_raw must not be forwarded to Host: %#v", obj2)
+	}
+}
+
+func TestStripANSIAndFormatReadResponse(t *testing.T) {
+	raw := "\x1b]0;zsh\x07\x1b[?2004h\x1b[32mhello\x1b[0m\r\nabc\bd"
+	if got := stripANSI(raw); got != "hello\nabd" {
+		t.Fatalf("stripANSI = %q, want %q", got, "hello\nabd")
+	}
+
+	hostPayload := json.RawMessage(`{"data":"\u001b[32mOK\u001b[0m\r\n","next_cursor":12,"state":"running","matched":true}`)
+	cleanRaw, err := formatReadResponse(hostPayload, false)
+	if err != nil {
+		t.Fatalf("formatReadResponse clean: %v", err)
+	}
+	var clean map[string]any
+	if err := json.Unmarshal(cleanRaw, &clean); err != nil {
+		t.Fatalf("unmarshal clean: %v", err)
+	}
+	if clean["text"] != "OK\n" || clean["data"] != nil || clean["raw"] != nil || clean["matched"] != true {
+		t.Fatalf("clean payload = %#v", clean)
+	}
+
+	withRawBytes, err := formatReadResponse(hostPayload, true)
+	if err != nil {
+		t.Fatalf("formatReadResponse with raw: %v", err)
+	}
+	var withRaw map[string]any
+	if err := json.Unmarshal(withRawBytes, &withRaw); err != nil {
+		t.Fatalf("unmarshal withRaw: %v", err)
+	}
+	if withRaw["text"] != "OK\n" || withRaw["raw"] != "\x1b[32mOK\x1b[0m\r\n" {
+		t.Fatalf("withRaw payload = %#v", withRaw)
+	}
+}
+
+func TestValidationRejectsUnknownFieldBeforeReachingHostRPC(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		handleLoopbackHostRPC(w, r)
+	}))
+	t.Cleanup(server.Close)
+	host, err := NewHostClient(server.URL + "/plugin-host-rpc")
+	if err != nil {
+		t.Fatalf("NewHostClient: %v", err)
+	}
+	mcpServer := NewServer(host)
+	clientTransport, serverTransport := sdk.NewInMemoryTransports()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go mcpServer.Run(ctx, serverTransport)
+
+	client := sdk.NewClient(&sdk.Implementation{Name: "terminal-test", Version: "0"}, nil)
+	session, err := client.Connect(ctx, clientTransport, nil)
+	if err != nil {
+		t.Fatalf("connect: %v", err)
+	}
+	defer session.Close()
+
+	meta := map[string]any{contextHandleMetaKey: testHandle}
+	badOpen, err := session.CallTool(ctx, &sdk.CallToolParams{
+		Name: "terminal_open", Arguments: map[string]any{"profile": "zsh"}, Meta: meta,
+	})
+	if err != nil || !badOpen.IsError {
+		t.Fatalf("unknown field profile = %+v, %v; want tool error", badOpen, err)
+	}
+	var errPayload struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(badOpen.Content[0].(*sdk.TextContent).Text), &errPayload); err != nil {
+		t.Fatalf("unmarshal tool error: %v", err)
+	}
+	if !strings.Contains(errPayload.Error, `"profile"`) || !strings.Contains(errPayload.Error, "profile_id") {
+		t.Fatalf("error should mention unknown field and allowed profile_id: %s", errPayload.Error)
+	}
+	badRegex, err := session.CallTool(ctx, &sdk.CallToolParams{
+		Name: "terminal_read", Arguments: map[string]any{"terminal_id": "t1", "until_regex": "[bad"}, Meta: meta,
+	})
+	if err != nil || !badRegex.IsError {
+		t.Fatalf("invalid until_regex = %+v, %v; want tool error", badRegex, err)
+	}
+	if calls != 0 {
+		t.Fatalf("validation failures must not invoke Host RPC; got %d calls", calls)
+	}
 }
 
 func TestHostClientCallsLoopbackHostV2(t *testing.T) {
