@@ -21,6 +21,7 @@ jobs:
       - name: Validate the terminal frontend contract
         run: |
           node --check com.xsec.desktop/frontend/index.js
+          node --test tests/frontend-logic.test.mjs
           python3 -m unittest discover -s tests -p 'test_*.py'
 
   source-preflight:
