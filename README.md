@@ -1,6 +1,6 @@
 # 系统终端 MCP
 
-`com.xsec.system-terminal` 4.3.0 交付共享 PTY 的文本界面、原生 stdio MCP Server
+`com.xsec.system-terminal` 4.3.1 交付共享 PTY 的 VS Code 风格终端界面（基于 `@xterm/xterm`）、原生 stdio MCP Server
 和 `system-terminal` Skill。Desktop/Web 用户与 Agent 访问同一 Runtime 会话；Host
 持有 Shell、工作目录、进程组、权限和审计。
 
@@ -10,7 +10,7 @@
 
 ## 包与契约
 
-版本组合为 Terminal Host Service 2.0.0、Plugin API 2.0.0、插件 4.3.0。
+版本组合为 Terminal Host Service 2.0.0、Plugin API 2.0.0、插件 4.3.1。
 `plugin.json` 声明 `^2.0.0`、一个 MCP Server、一个 Skill、8 个 parent/sub Agent Tool
 绑定，以及安装和升级所需权限（前端与 Sidecar 统一使用通用 Host SDK v2 的 `host.*` 方法）。`.codex-plugin/plugin.json` 与 `plugin.json` 使用相同插件版本。
 
@@ -28,8 +28,9 @@ close 终止 PTY；会话结束、插件撤销或 Runtime 退出按 Host 生命�
 
 ## 构建与验证
 
-前端位于 `com.xsec.desktop/frontend/index.js`。它就是可读的 ESM 源码，没有打包、压缩或转译步骤，
-评审与 Marketplace 校验读到的正是运行时执行的代码。`mcp.json` 引用平台匹配的
+前端源码位于 `frontend-src/`，通过 `pnpm run build:frontend` 打包为单文件 ESM 入口
+`com.xsec.desktop/frontend/index.js`（内联 `@xterm/xterm` 与 `@xterm/addon-fit`，零外网依赖，
+满足 Desktop WebView CSP）。`pnpm run check:frontend` 校验构建产物与源码一致。`mcp.json` 引用平台匹配的
 `bin/system-terminal-mcp`（Windows 为 `.exe`），执行上下文由 Host 提供。
 
 在工作区先运行资源控制器的 status 与 changed plan，再通过统一构建槽执行所选命令。
