@@ -87,6 +87,13 @@ func TestHostMethodsCoverEveryTool(t *testing.T) {
 	}
 }
 
+// Attaching only reads the terminal: the panel stays hidden, and the user never sees what the Agent wanted to show.
+func TestRevealShowsThePanelInsteadOfAttaching(t *testing.T) {
+	if got, err := hostMethod("terminal_reveal"); err != nil || got != "host.terminal.reveal" {
+		t.Fatalf("terminal_reveal calls %q, %v", got, err)
+	}
+}
+
 func TestHostEndpointMustBeLoopbackRoute(t *testing.T) {
 	valid := []string{"http://127.0.0.1:43123/plugin-host-rpc"}
 	invalid := []string{

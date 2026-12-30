@@ -15,7 +15,7 @@ import (
 const (
 	serverName = "system-terminal-mcp"
 	// Version is the sidecar version reported in the MCP initialize result.
-	Version = "4.5.2"
+	Version = "4.6.0"
 )
 
 // Server is the system-terminal MCP server forwarding each tool call through the Desktop Host.
