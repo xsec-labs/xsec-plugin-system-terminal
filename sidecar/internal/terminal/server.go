@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 
 	"github.com/xsec-labs/xsec-plugin-system-terminal/sidecar/internal/mcpsdk"
+	"github.com/xsec-labs/xsec-plugins/sdk/go/hostsdk"
 )
 
 const (
@@ -59,7 +60,7 @@ func (s *Server) execute(ctx context.Context, request *mcpsdk.CallToolRequest) (
 	if err != nil {
 		return nil, err
 	}
-	handle := contextHandleFrom(request.Params.Meta)
+	handle := hostsdk.Handle(request.Params.Meta)
 	if _, err := s.host.Context(ctx, handle, tool); err != nil {
 		return nil, err
 	}

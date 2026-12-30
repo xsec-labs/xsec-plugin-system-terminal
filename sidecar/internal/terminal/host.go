@@ -10,13 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xsec-labs/xsec-plugin-system-terminal/sidecar/pkg/hostsdk"
+	"github.com/xsec-labs/xsec-plugins/sdk/go/hostsdk"
 )
 
 const (
-	contextMethod        = "host.context.resolve"
-	contextHandleMetaKey = hostsdk.ContextHandleMetaKey
-	hostRequestTimeout   = 60 * time.Second
+	hostRequestTimeout = 60 * time.Second
 )
 
 var terminalAgentKeys = map[string]string{
@@ -35,10 +33,7 @@ type HostClient struct {
 
 // NewHostClient validates endpoint and returns a Host SDK v2 backed client for it.
 func NewHostClient(endpoint string) (*HostClient, error) {
-	client, err := hostsdk.New(hostsdk.Config{
-		Endpoint: endpoint,
-		Timeout:  hostRequestTimeout,
-	})
+	client, err := hostsdk.New(endpoint, hostRequestTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("system-terminal Host RPC endpoint must be the local /plugin-host-rpc route: %w", err)
 	}
@@ -46,16 +41,16 @@ func NewHostClient(endpoint string) (*HostClient, error) {
 }
 
 // Context resolves handle for tool via host.context.resolve and validates the returned identity.
-func (c *HostClient) Context(ctx context.Context, handle, tool string) (hostsdk.HostContext, error) {
+func (c *HostClient) Context(ctx context.Context, handle, tool string) (hostsdk.Context, error) {
 	if strings.TrimSpace(handle) == "" {
-		return hostsdk.HostContext{}, errors.New("system-terminal MCP requires a context handle")
+		return hostsdk.Context{}, errors.New("system-terminal MCP requires a context handle")
 	}
-	resolved, err := c.sdk.ContextResolve(ctx, handle, tool)
+	resolved, err := c.sdk.ResolveContext(ctx, handle, tool)
 	if err != nil {
-		return hostsdk.HostContext{}, err
+		return hostsdk.Context{}, err
 	}
 	if err := validateHostContext(resolved, tool); err != nil {
-		return hostsdk.HostContext{}, err
+		return hostsdk.Context{}, err
 	}
 	return resolved, nil
 }
@@ -69,21 +64,18 @@ func (c *HostClient) Call(ctx context.Context, handle, method string, params jso
 	if err != nil {
 		return nil, err
 	}
-	raw, err := c.sdk.CallWithToken(ctx, handle, method, normalized)
-	if err != nil {
+	var raw json.RawMessage
+	if err := c.sdk.Call(ctx, handle, method, normalized, &raw); err != nil {
 		return nil, err
-	}
-	if len(raw) == 0 || string(bytes.TrimSpace(raw)) == "null" {
-		return nil, errors.New("system-terminal Host RPC returned no result")
 	}
 	return raw, nil
 }
 
-func validateHostContext(hc hostsdk.HostContext, tool string) error {
+func validateHostContext(hc hostsdk.Context, tool string) error {
 	if hc.SessionID == "" || (hc.Role != "parent" && hc.Role != "sub") || hc.ArtifactSHA256 == "" || hc.CapabilityHash == "" {
 		return errors.New("system-terminal Host RPC context is incomplete")
 	}
-	if tool != "" && tool != contextMethod && !slices.Contains(hc.AllowedTools, tool) {
+	if tool != "" && !slices.Contains(hc.AllowedTools, tool) {
 		return errors.New("system-terminal MCP tool is not in the frozen allowlist")
 	}
 	return nil
@@ -121,11 +113,6 @@ func mapTerminalKey(key string, obj map[string]any) (string, error) {
 		return "", fmt.Errorf("system-terminal MCP params carry both %s and %s", key, camel)
 	}
 	return camel, nil
-}
-
-func contextHandleFrom(meta map[string]any) string {
-	handle, _ := meta[contextHandleMetaKey].(string)
-	return handle
 }
 
 func unknownToolError(tool string) error {
