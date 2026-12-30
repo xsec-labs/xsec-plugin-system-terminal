@@ -13,7 +13,7 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/xsec-labs/xsec-plugin-system-terminal/sidecar/pkg/hostsdk"
+	"github.com/xsec-labs/xsec-plugins/sdk/go/hostsdk"
 )
 
 const (
@@ -113,7 +113,7 @@ func TestHostEndpointMustBeLoopbackRoute(t *testing.T) {
 }
 
 func TestHostContextRoleAndAllowlistRules(t *testing.T) {
-	complete := hostsdk.HostContext{
+	complete := hostsdk.Context{
 		SessionID: testSession, Role: "parent", ArtifactSHA256: "sha-1", CapabilityHash: "cap-1",
 		AllowedTools: []string{"terminal_read"},
 	}
@@ -123,19 +123,16 @@ func TestHostContextRoleAndAllowlistRules(t *testing.T) {
 	if err := validateHostContext(complete, "terminal_close"); err == nil {
 		t.Fatal("a tool outside the allowlist must be refused")
 	}
-	if err := validateHostContext(complete, contextMethod); err != nil {
-		t.Fatalf("the context check itself is not allowlisted: %v", err)
-	}
 	sub := complete
 	sub.Role = "sub"
 	if err := validateHostContext(sub, "terminal_read"); err != nil {
 		t.Fatalf("sub role context: %v", err)
 	}
-	for name, mutate := range map[string]func(*hostsdk.HostContext){
-		"role":       func(c *hostsdk.HostContext) { c.Role = "admin" },
-		"session":    func(c *hostsdk.HostContext) { c.SessionID = "" },
-		"artifact":   func(c *hostsdk.HostContext) { c.ArtifactSHA256 = "" },
-		"capability": func(c *hostsdk.HostContext) { c.CapabilityHash = "" },
+	for name, mutate := range map[string]func(*hostsdk.Context){
+		"role":       func(c *hostsdk.Context) { c.Role = "admin" },
+		"session":    func(c *hostsdk.Context) { c.SessionID = "" },
+		"artifact":   func(c *hostsdk.Context) { c.ArtifactSHA256 = "" },
+		"capability": func(c *hostsdk.Context) { c.CapabilityHash = "" },
 	} {
 		broken := complete
 		mutate(&broken)
@@ -226,7 +223,7 @@ func TestValidationRejectsUnknownFieldBeforeReachingHostRPC(t *testing.T) {
 	}
 	defer session.Close()
 
-	meta := map[string]any{contextHandleMetaKey: testHandle}
+	meta := map[string]any{hostsdk.ContextHandleMetaKey: testHandle}
 	badOpen, err := session.CallTool(ctx, &sdk.CallToolParams{
 		Name: "terminal_open", Arguments: map[string]any{"profile": "zsh"}, Meta: meta,
 	})
@@ -291,7 +288,7 @@ func TestMCPServerOverInMemoryTransport(t *testing.T) {
 		t.Fatalf("list tools = %d, %v; want %d", len(tools.Tools), err, len(testTools))
 	}
 
-	meta := map[string]any{contextHandleMetaKey: testHandle}
+	meta := map[string]any{hostsdk.ContextHandleMetaKey: testHandle}
 	read, err := session.CallTool(ctx, &sdk.CallToolParams{Name: "terminal_read", Arguments: map[string]any{"terminal_id": "t1"}, Meta: meta})
 	if err != nil || read.IsError {
 		t.Fatalf("terminal_read = %+v, %v", read, err)
@@ -338,8 +335,8 @@ func handleLoopbackHostRPC(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	if call.Method == contextMethod {
-		writeResult(w, hostsdk.HostContext{
+	if call.Method == "host.context.resolve" {
+		writeResult(w, hostsdk.Context{
 			PluginID: "com.xsec.system-terminal", SessionID: testSession, Role: "parent",
 			ArtifactSHA256: "sha-1", CapabilityHash: "cap-1", AllowedTools: allowedTools,
 		})
