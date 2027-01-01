@@ -20,7 +20,7 @@ var toolSpecs = []toolSpec{
 	{"terminal_read", "Read non-consuming UTF-8 terminal output from an independent cursor. Returns ANSI-stripped text by default (set include_raw=true for raw stream) and supports until_regex/until_idle_ms waiting.", "host.terminal.read", readSchema},
 	{"terminal_write", "Write raw terminal input, including control characters, without retries.", "host.terminal.write", writeSchema},
 	{"terminal_resize", "Resize the PTY.", "host.terminal.resize", resizeSchema},
-	{"terminal_reveal", "Reveal an existing hidden session terminal in the user bottom dock.", "host.terminal.attach", terminalIDOnlySchema},
+	{"terminal_reveal", "Reveal an existing hidden session terminal in the user bottom dock.", "host.terminal.reveal", terminalIDOnlySchema},
 	{"terminal_close", "Explicitly terminate a terminal process and return its final state (including exit_code and exit_signal).", "host.terminal.close", closeSchema},
 }
 
